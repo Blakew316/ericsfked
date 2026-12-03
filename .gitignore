@@ -2,3 +2,4 @@ src/
 assets/
 __pycache__/
 *.pyc
+.anchor/
