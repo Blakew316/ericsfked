@@ -7,7 +7,7 @@ Everything in this repository is encrypted (AES-256-GCM, key derived with PBKDF2
 ## Editing
 
 ```bash
-pip install cryptography
+pip install cryptography pillow   # plus poppler (pdftoppm) when a PDF is added
 python3 build.py unpack   # restores src/ and assets/ from source.enc
 python3 build.py build    # re-encrypts into index.html and source.enc
 ```

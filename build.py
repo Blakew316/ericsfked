@@ -8,15 +8,19 @@ The installable-app files (`manifest.webmanifest`, `sw.js`, `icons/`) are static
     python3 build.py build     # src/ + assets/  ->  index.html + source.enc;  casefiles/ -> vault/
     python3 build.py unpack    # source.enc      ->  src/ + assets/;  vault/ -> casefiles/  (to edit later)
 
-Large originals (court filings, screenshots) live in the git-ignored `casefiles/` and are encrypted one
+Originals (court filings, guides, screenshots) live in the git-ignored `casefiles/` and are encrypted one
 file at a time into `vault/`, which the page fetches and decrypts only when a file is opened. That keeps
 the page itself small. Vault encryption is deterministic, so an unchanged file never changes in git.
+
+Every PDF also gets one greyscale WebP per page (`<id>-<n>.webp`, about 100 KB) beside it in `casefiles/`.
+The in-app viewer shows those, so the first page appears without downloading the whole PDF. Making them
+needs `pdftoppm` (poppler) and Pillow; pages that already exist are left alone.
 
 The passcode is read from the CASE_PASSCODE env var, or prompted for.
 Crypto: PBKDF2-HMAC-SHA256 (600k iterations) -> AES-256-GCM, matching the
 WebCrypto calls in the unlock shell below. Requires `pip install cryptography`.
 """
-import base64, getpass, hmac, io, json, os, sys, tarfile
+import base64, getpass, hashlib, hmac, io, json, os, re, shutil, subprocess, sys, tarfile, tempfile
 from pathlib import Path
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -69,7 +73,7 @@ f.addEventListener("submit",async e=>{e.preventDefault();err.textContent="Unlock
   try{await unlock(p.value,document.getElementById("keep").checked)}catch(x){err.textContent="Wrong passcode.";f.classList.remove("shake");void f.offsetWidth;f.classList.add("shake");p.select()}});
 const saved=sessionStorage.getItem("cc-key")||localStorage.getItem("cc-key");
 if(saved)unlock(saved).catch(()=>{sessionStorage.removeItem("cc-key");localStorage.removeItem("cc-key")});
-if("serviceWorker" in navigator&&location.protocol==="https:"){const had=!!navigator.serviceWorker.controller;let done=false;
+if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="127.0.0.1")){const had=!!navigator.serviceWorker.controller;let done=false;
   navigator.serviceWorker.addEventListener("controllerchange",()=>{if(had&&!done){done=true;location.reload()}});
   navigator.serviceWorker.register("sw.js").then(r=>r.update()).catch(()=>{})}
 </script></body></html>
@@ -110,31 +114,67 @@ def vault_keys(secret: str) -> tuple:
     return part(b"files"), part(b"files-iv")
 
 
-def seal_vault(secret: str) -> None:
+PAGE_WIDTH, PAGE_QUALITY = 1240, 35
+PREVIEW = re.compile(r"^(.+)-(\d+)\.webp$")
+
+
+def make_previews() -> None:
+    """Render each casefiles/<id>.pdf to casefiles/<id>-<n>.webp, one greyscale image per page.
+
+    Skips PDFs whose first page already exists, and removes previews whose PDF is gone.
+    """
+    src = ROOT / "casefiles"
+    if not src.is_dir():
+        return
+    pdfs = {f.stem for f in src.glob("*.pdf")}
+    for f in src.glob("*.webp"):
+        m = PREVIEW.match(f.name)
+        if m and m.group(1) not in pdfs:
+            f.unlink()
+    todo = sorted(i for i in pdfs if not (src / f"{i}-1.webp").exists())
+    if not todo:
+        return
+    if not shutil.which("pdftoppm"):
+        sys.exit("pdftoppm (poppler) is needed to make page previews for: " + ", ".join(todo))
+    from PIL import Image
+    for stem in todo:
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run(["pdftoppm", "-q", "-r", "150", "-gray", "-png", str(src / f"{stem}.pdf"), f"{tmp}/p"], check=True)
+            for n, png in enumerate(sorted(Path(tmp).glob("p-*.png")), 1):
+                im = Image.open(png).convert("L")
+                im = im.resize((PAGE_WIDTH, round(im.height * PAGE_WIDTH / im.width)), Image.LANCZOS)
+                im.save(src / f"{stem}-{n}.webp", "WEBP", quality=PAGE_QUALITY, method=6)
+    print(f"Previews: made pages for {len(todo)} PDFs")
+
+
+def seal_vault(secret: str) -> dict:
     """Encrypt casefiles/* into vault/*.bin (nonce + ciphertext) and drop vault files with no source.
 
     The nonce is an HMAC of the file's own bytes, so identical input gives identical output and a
     nonce is only ever reused with the plaintext it was derived from.
+    Returns {file name: 8 hex digits of the ciphertext hash}, which the page puts in each URL so a
+    cached copy can be kept for good and still be replaced when the file changes.
     """
     src, out = ROOT / "casefiles", ROOT / "vault"
     if not src.is_dir():
-        return
+        return {}
     key, iv_key = vault_keys(secret)
     out.mkdir(exist_ok=True)
-    keep, written = set(), 0
+    versions, written = {}, 0
     for f in sorted(p for p in src.iterdir() if p.is_file() and not p.name.startswith(".")):
         data = f.read_bytes()
         iv = hmac.new(iv_key, data, "sha256").digest()[:12]
         blob = iv + AESGCM(key).encrypt(iv, data, None)
         dst = out / (f.name + ".bin")
-        keep.add(dst.name)
+        versions[f.name] = hashlib.sha256(blob).hexdigest()[:8]
         if not dst.exists() or dst.read_bytes() != blob:
             dst.write_bytes(blob)
             written += 1
     for stale in out.glob("*.bin"):
-        if stale.name not in keep:
+        if stale.name[:-4] not in versions:
             stale.unlink()
-    print(f"Vault: {len(keep)} files, {written} written")
+    print(f"Vault: {len(versions)} files, {written} written")
+    return versions
 
 
 def open_vault(secret: str) -> None:
@@ -150,18 +190,21 @@ def open_vault(secret: str) -> None:
 
 
 def build() -> None:
-    """Inline images and PDFs into the page, encrypt it, and encrypt the sources alongside."""
+    """Seal the case files, inline the evidence images into the page, encrypt it, and encrypt the sources alongside."""
     secret = passcode()
+    make_previews()
+    versions = seal_vault(secret)
     html = (ROOT / "src/dashboard.html").read_text()
     for img in sorted((ROOT / "assets/evidence").glob("*.jpg")):
         uri = "data:image/jpeg;base64," + base64.b64encode(img.read_bytes()).decode()
         html = html.replace("{{IMG:%s}}" % img.stem, uri)
-    for doc in sorted((ROOT / "assets/docs").glob("*.pdf")):
-        html = html.replace("{{DOC:%s}}" % doc.stem, base64.b64encode(doc.read_bytes()).decode())
-    if "{{IMG:" in html or "{{DOC:" in html:
-        sys.exit("Missing asset for an {{IMG:...}} or {{DOC:...}} placeholder.")
-    page = {"title": "Case Command", "html": html,
-            "css": (ROOT / "src/styles.css").read_text(), "js": "\n".join((ROOT / "src" / f).read_text() for f in ("files.js", "app.js", "calendar.js", "logbook.js", "cloud.js", "features.js"))}
+    if "{{IMG:" in html:
+        sys.exit("Missing asset for an {{IMG:...}} placeholder.")
+    scripts = ("files.js", "app.js", "calendar.js", "logbook.js", "cloud.js", "library.js", "features.js")
+    size = sum(f.stat().st_size for f in (ROOT / "vault").glob("*.bin")) if versions else 0
+    js = "window.CASE_FILE_V = %s; window.CASE_FILE_MB = %d;\n" % (json.dumps(versions, separators=(",", ":")), round(size / 1e6))
+    page = {"title": "Case Command", "html": html, "css": (ROOT / "src/styles.css").read_text(),
+            "js": js + "\n".join((ROOT / "src" / f).read_text() for f in scripts)}
     bundle = encrypt(secret, json.dumps(page).encode())
     (ROOT / "index.html").write_text(SHELL.replace("__BUNDLE__", json.dumps(bundle)))
 
@@ -171,7 +214,6 @@ def build() -> None:
             tar.add(ROOT / d, arcname=d)
     (ROOT / "source.enc").write_text(json.dumps(encrypt(secret, buf.getvalue())))
     print("Wrote index.html and source.enc")
-    seal_vault(secret)
 
 
 def unpack() -> None:
