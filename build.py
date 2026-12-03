@@ -108,7 +108,7 @@ def build() -> None:
     if "{{IMG:" in html or "{{DOC:" in html:
         sys.exit("Missing asset for an {{IMG:...}} or {{DOC:...}} placeholder.")
     page = {"title": "Case Command", "html": html,
-            "css": (ROOT / "src/styles.css").read_text(), "js": (ROOT / "src/app.js").read_text()}
+            "css": (ROOT / "src/styles.css").read_text(), "js": (ROOT / "src/app.js").read_text() + "\n" + (ROOT / "src/features.js").read_text()}
     bundle = encrypt(secret, json.dumps(page).encode())
     (ROOT / "index.html").write_text(SHELL.replace("__BUNDLE__", json.dumps(bundle)))
 
