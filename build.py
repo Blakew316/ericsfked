@@ -5,17 +5,22 @@ The repo only ever holds ciphertext: `index.html` (the page) and `source.enc`
 (the editable sources). Plaintext lives in the git-ignored `src/` and `assets/`.
 The installable-app files (`manifest.webmanifest`, `sw.js`, `icons/`) are static and hold no case content.
 
-    python3 build.py build     # src/ + assets/  ->  index.html + source.enc
-    python3 build.py unpack    # source.enc      ->  src/ + assets/  (to edit later)
+    python3 build.py build     # src/ + assets/  ->  index.html + source.enc;  casefiles/ -> vault/
+    python3 build.py unpack    # source.enc      ->  src/ + assets/;  vault/ -> casefiles/  (to edit later)
+
+Large originals (court filings, screenshots) live in the git-ignored `casefiles/` and are encrypted one
+file at a time into `vault/`, which the page fetches and decrypts only when a file is opened. That keeps
+the page itself small. Vault encryption is deterministic, so an unchanged file never changes in git.
 
 The passcode is read from the CASE_PASSCODE env var, or prompted for.
 Crypto: PBKDF2-HMAC-SHA256 (600k iterations) -> AES-256-GCM, matching the
 WebCrypto calls in the unlock shell below. Requires `pip install cryptography`.
 """
-import base64, getpass, io, json, os, sys, tarfile
+import base64, getpass, hmac, io, json, os, sys, tarfile
 from pathlib import Path
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
 ROOT = Path(__file__).parent
@@ -98,6 +103,52 @@ def decrypt(secret: str, bundle: dict) -> bytes:
     return AESGCM(derive_key(secret, dec(bundle["salt"]))).decrypt(dec(bundle["iv"]), dec(bundle["ct"]), None)
 
 
+def vault_keys(secret: str) -> tuple:
+    """Keys for vault/: the same master the page derives for sync (see cloud.js), split by HKDF label."""
+    master = PBKDF2HMAC(hashes.SHA256(), 32, b"cc-sync-v1", ITERATIONS).derive(secret.encode())
+    part = lambda info: HKDF(hashes.SHA256(), 32, None, info).derive(master)
+    return part(b"files"), part(b"files-iv")
+
+
+def seal_vault(secret: str) -> None:
+    """Encrypt casefiles/* into vault/*.bin (nonce + ciphertext) and drop vault files with no source.
+
+    The nonce is an HMAC of the file's own bytes, so identical input gives identical output and a
+    nonce is only ever reused with the plaintext it was derived from.
+    """
+    src, out = ROOT / "casefiles", ROOT / "vault"
+    if not src.is_dir():
+        return
+    key, iv_key = vault_keys(secret)
+    out.mkdir(exist_ok=True)
+    keep, written = set(), 0
+    for f in sorted(p for p in src.iterdir() if p.is_file() and not p.name.startswith(".")):
+        data = f.read_bytes()
+        iv = hmac.new(iv_key, data, "sha256").digest()[:12]
+        blob = iv + AESGCM(key).encrypt(iv, data, None)
+        dst = out / (f.name + ".bin")
+        keep.add(dst.name)
+        if not dst.exists() or dst.read_bytes() != blob:
+            dst.write_bytes(blob)
+            written += 1
+    for stale in out.glob("*.bin"):
+        if stale.name not in keep:
+            stale.unlink()
+    print(f"Vault: {len(keep)} files, {written} written")
+
+
+def open_vault(secret: str) -> None:
+    """Inverse of seal_vault(): restore casefiles/ from vault/."""
+    src, out = ROOT / "vault", ROOT / "casefiles"
+    if not src.is_dir():
+        return
+    key, _ = vault_keys(secret)
+    out.mkdir(exist_ok=True)
+    for f in sorted(src.glob("*.bin")):
+        blob = f.read_bytes()
+        (out / f.name[:-4]).write_bytes(AESGCM(key).decrypt(blob[:12], blob[12:], None))
+
+
 def build() -> None:
     """Inline images and PDFs into the page, encrypt it, and encrypt the sources alongside."""
     secret = passcode()
@@ -110,7 +161,7 @@ def build() -> None:
     if "{{IMG:" in html or "{{DOC:" in html:
         sys.exit("Missing asset for an {{IMG:...}} or {{DOC:...}} placeholder.")
     page = {"title": "Case Command", "html": html,
-            "css": (ROOT / "src/styles.css").read_text(), "js": "\n".join((ROOT / "src" / f).read_text() for f in ("app.js", "calendar.js", "logbook.js", "cloud.js", "features.js"))}
+            "css": (ROOT / "src/styles.css").read_text(), "js": "\n".join((ROOT / "src" / f).read_text() for f in ("files.js", "app.js", "calendar.js", "logbook.js", "cloud.js", "features.js"))}
     bundle = encrypt(secret, json.dumps(page).encode())
     (ROOT / "index.html").write_text(SHELL.replace("__BUNDLE__", json.dumps(bundle)))
 
@@ -120,14 +171,17 @@ def build() -> None:
             tar.add(ROOT / d, arcname=d)
     (ROOT / "source.enc").write_text(json.dumps(encrypt(secret, buf.getvalue())))
     print("Wrote index.html and source.enc")
+    seal_vault(secret)
 
 
 def unpack() -> None:
-    """Restore src/ and assets/ from source.enc."""
-    data = decrypt(passcode(), json.loads((ROOT / "source.enc").read_text()))
+    """Restore src/ and assets/ from source.enc, and casefiles/ from vault/."""
+    secret = passcode()
+    data = decrypt(secret, json.loads((ROOT / "source.enc").read_text()))
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
         tar.extractall(ROOT, filter="data")
-    print("Restored", ", ".join(PLAINTEXT_DIRS))
+    open_vault(secret)
+    print("Restored", ", ".join(PLAINTEXT_DIRS), "and casefiles")
 
 
 if __name__ == "__main__":
