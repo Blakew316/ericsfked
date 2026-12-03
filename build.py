@@ -59,8 +59,9 @@ html,body{height:100%;margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF 
 #gate #bio{order:-1;margin:0 0 18px}#gate .pk #go{background:#ece6f8;color:#4f3d91}#gate [hidden]{display:none}
 #err{color:#b5475a;font-size:13px;min-height:18px;margin-top:10px}
 .shake{animation:s .35s}@keyframes s{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+.edge{position:fixed;top:0;left:0;right:0;height:calc(env(safe-area-inset-top) + 12px);background-color:#ede6fa}
 </style></head><body>
-<div id="gate"><form class="box" id="f"><h1>Private workspace</h1><p id="hint">Enter the passcode to continue.</p>
+<div class="edge" aria-hidden="true"></div><div id="gate"><form class="box" id="f"><h1>Private workspace</h1><p id="hint">Enter the passcode to continue.</p>
 <input id="p" type="password" autocomplete="current-password" autofocus aria-label="Passcode"><button id="go">Unlock</button><button type="button" id="bio" hidden></button><label id="keepRow"><input type="checkbox" id="keep">Stay unlocked on this device</label><div id="err" role="status"></div></form></div>
 <script>
 const B=__BUNDLE__,S=crypto.subtle,T=new TextEncoder(),D=new TextDecoder();
@@ -264,7 +265,7 @@ def build() -> None:
     secret = passcode()
     make_previews()
     versions = seal_vault(secret)
-    scripts = ("files.js", "app.js", "calendar.js", "logbook.js", "cloud.js", "library.js", "secure.js", "capture.js", "messages.js", "binder.js", "features.js")
+    scripts = ("files.js", "app.js", "calendar.js", "logbook.js", "cloud.js", "library.js", "secure.js", "capture.js", "messages.js", "binder.js", "features.js", "layout.js")
     size = sum(f.stat().st_size for f in (ROOT / "vault").glob("*.bin")) if versions else 0
     js = "window.CASE_FILE_V = %s; window.CASE_FILE_MB = %d;\n" % (json.dumps(versions, separators=(",", ":")), round(size / 1e6))
     page = {"title": "Case Command", "html": (ROOT / "src/dashboard.html").read_text(), "css": (ROOT / "src/styles.css").read_text(),
