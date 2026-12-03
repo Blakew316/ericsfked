@@ -89,14 +89,16 @@ def decrypt(secret: str, bundle: dict) -> bytes:
 
 
 def build() -> None:
-    """Inline images into the page, encrypt it, and encrypt the sources alongside."""
+    """Inline images and PDFs into the page, encrypt it, and encrypt the sources alongside."""
     secret = passcode()
     html = (ROOT / "src/dashboard.html").read_text()
     for img in sorted((ROOT / "assets/evidence").glob("*.jpg")):
         uri = "data:image/jpeg;base64," + base64.b64encode(img.read_bytes()).decode()
         html = html.replace("{{IMG:%s}}" % img.stem, uri)
-    if "{{IMG:" in html:
-        sys.exit("Missing evidence image for a {{IMG:...}} placeholder.")
+    for doc in sorted((ROOT / "assets/docs").glob("*.pdf")):
+        html = html.replace("{{DOC:%s}}" % doc.stem, base64.b64encode(doc.read_bytes()).decode())
+    if "{{IMG:" in html or "{{DOC:" in html:
+        sys.exit("Missing asset for an {{IMG:...}} or {{DOC:...}} placeholder.")
     page = {"title": "Case Command", "html": html,
             "css": (ROOT / "src/styles.css").read_text(), "js": (ROOT / "src/app.js").read_text()}
     bundle = encrypt(secret, json.dumps(page).encode())
