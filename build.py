@@ -27,19 +27,19 @@ SHELL = """<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
 <title>Private</title>
-<meta name="theme-color" content="#f5f2fa"><link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#ede6fa"><link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="Workspace">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" href="icons/icon-192.png">
 <style>
-html,body{height:100%;margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Arial,sans-serif;background:#f5f2fa;color:#2e2740}
+html,body{height:100%;margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Arial,sans-serif;background:#ede6fa;color:#2e2740}
 #gate{height:100%;display:grid;place-items:center;padding:20px;box-sizing:border-box}
-.box{box-sizing:border-box;width:min(380px,100%);background:#fdfcff;border:1px solid rgba(74,58,110,.16);border-radius:18px;padding:34px 28px;text-align:center;box-shadow:0 8px 24px rgba(74,58,110,.08)}
+.box{box-sizing:border-box;width:min(380px,100%);background:#fdfcff;border:1px solid rgba(74,58,110,.16);border-radius:26px;padding:34px 26px;text-align:center;box-shadow:0 12px 34px rgba(84,58,160,.14)}
 #gate h1{font-weight:700;font-size:24px;letter-spacing:-.025em;margin:0 0 6px}#gate p{color:#6c6580;font-size:14px;margin:0 0 20px}
-#gate input{width:100%;box-sizing:border-box;font:inherit;font-size:17px;padding:13px 14px;border-radius:8px;border:1px solid rgba(74,58,110,.2);background:#fff;color:#2e2740;text-align:center}
-#gate button{width:100%;margin-top:12px;font:inherit;font-weight:600;font-size:16px;padding:13px;border:0;border-radius:9px;background:#6f58b5;color:#fff;cursor:pointer}
-#gate input:focus{outline:2px solid #6f58b5;outline-offset:1px}#gate input::selection{background:#d9d0f0}
-#gate label{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:14px;font-size:14px;color:#6c6580}#gate label input{width:18px;height:18px;accent-color:#6f58b5}
+#gate input{width:100%;box-sizing:border-box;font:inherit;font-size:17px;padding:13px 14px;border-radius:14px;border:1px solid rgba(98,72,170,.2);background:#fff;color:#2e2740;text-align:center}
+#gate button{width:100%;margin-top:12px;font:inherit;font-weight:600;font-size:16px;padding:13px;border:0;border-radius:24px;background:#7559cc;color:#fff;cursor:pointer}
+#gate input:focus{outline:2px solid #7559cc;outline-offset:1px}#gate input::selection{background:#d9d0f0}
+#gate label{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:14px;font-size:14px;color:#6c6580}#gate label input{width:18px;height:18px;accent-color:#7559cc}
 #err{color:#b5475a;font-size:13px;min-height:18px;margin-top:10px}
 .shake{animation:s .35s}@keyframes s{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
 </style></head><body>
