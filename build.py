@@ -64,7 +64,9 @@ f.addEventListener("submit",async e=>{e.preventDefault();err.textContent="Unlock
   try{await unlock(p.value,document.getElementById("keep").checked)}catch(x){err.textContent="Wrong passcode.";f.classList.remove("shake");void f.offsetWidth;f.classList.add("shake");p.select()}});
 const saved=sessionStorage.getItem("cc-key")||localStorage.getItem("cc-key");
 if(saved)unlock(saved).catch(()=>{sessionStorage.removeItem("cc-key");localStorage.removeItem("cc-key")});
-if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js");
+if("serviceWorker" in navigator&&location.protocol==="https:"){const had=!!navigator.serviceWorker.controller;let done=false;
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(had&&!done){done=true;location.reload()}});
+  navigator.serviceWorker.register("sw.js").then(r=>r.update()).catch(()=>{})}
 </script></body></html>
 """
 
