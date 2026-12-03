@@ -3,6 +3,7 @@
 
 The repo only ever holds ciphertext: `index.html` (the page) and `source.enc`
 (the editable sources). Plaintext lives in the git-ignored `src/` and `assets/`.
+The installable-app files (`manifest.webmanifest`, `sw.js`, `icons/`) are static and hold no case content.
 
     python3 build.py build     # src/ + assets/  ->  index.html + source.enc
     python3 build.py unpack    # source.enc      ->  src/ + assets/  (to edit later)
@@ -26,28 +27,33 @@ SHELL = """<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
 <title>Private</title>
+<meta name="theme-color" content="#f5f2fa"><link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="Workspace">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" href="icons/icon-192.png">
 <style>
 html,body{height:100%;margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Arial,sans-serif;background:#f5f2fa;color:#2e2740}
 #gate{height:100%;display:grid;place-items:center;padding:20px;box-sizing:border-box}
-.box{width:min(360px,100%);background:#fdfcff;border:1px solid rgba(74,58,110,.16);border-radius:18px;padding:34px 28px;text-align:center;box-shadow:0 8px 24px rgba(74,58,110,.08)}
+.box{box-sizing:border-box;width:min(380px,100%);background:#fdfcff;border:1px solid rgba(74,58,110,.16);border-radius:18px;padding:34px 28px;text-align:center;box-shadow:0 8px 24px rgba(74,58,110,.08)}
 #gate h1{font-weight:700;font-size:24px;letter-spacing:-.025em;margin:0 0 6px}#gate p{color:#6c6580;font-size:14px;margin:0 0 20px}
 #gate input{width:100%;box-sizing:border-box;font:inherit;font-size:17px;padding:13px 14px;border-radius:8px;border:1px solid rgba(74,58,110,.2);background:#fff;color:#2e2740;text-align:center}
 #gate button{width:100%;margin-top:12px;font:inherit;font-weight:600;font-size:16px;padding:13px;border:0;border-radius:9px;background:#6f58b5;color:#fff;cursor:pointer}
 #gate input:focus{outline:2px solid #6f58b5;outline-offset:1px}#gate input::selection{background:#d9d0f0}
+#gate label{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:14px;font-size:14px;color:#6c6580}#gate label input{width:18px;height:18px;accent-color:#6f58b5}
 #err{color:#b5475a;font-size:13px;min-height:18px;margin-top:10px}
 .shake{animation:s .35s}@keyframes s{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
 </style></head><body>
 <div id="gate"><form class="box" id="f"><h1>Private workspace</h1><p>Enter the passcode to continue.</p>
-<input id="p" type="password" autocomplete="current-password" autofocus aria-label="Passcode"><button>Unlock</button><div id="err"></div></form></div>
+<input id="p" type="password" autocomplete="current-password" autofocus aria-label="Passcode"><button>Unlock</button><label><input type="checkbox" id="keep">Stay unlocked on this device</label><div id="err"></div></form></div>
 <script>
 const B=__BUNDLE__;
 const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-async function unlock(pass){
+async function unlock(pass,keep){
   const km=await crypto.subtle.importKey("raw",new TextEncoder().encode(pass),"PBKDF2",false,["deriveKey"]);
   const key=await crypto.subtle.deriveKey({name:"PBKDF2",salt:b64(B.salt),iterations:B.iter,hash:"SHA-256"},km,{name:"AES-GCM",length:256},false,["decrypt"]);
   const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64(B.iv)},key,b64(B.ct));
   const d=JSON.parse(new TextDecoder().decode(pt));
-  sessionStorage.setItem("cc-key",pass);
+  sessionStorage.setItem("cc-key",pass);if(keep)localStorage.setItem("cc-key",pass);
   document.title=d.title;
   const st=document.createElement("style");st.textContent=d.css;document.head.appendChild(st);
   document.body.innerHTML=d.html;
@@ -55,8 +61,10 @@ async function unlock(pass){
 }
 const f=document.getElementById("f"),p=document.getElementById("p"),err=document.getElementById("err");
 f.addEventListener("submit",async e=>{e.preventDefault();err.textContent="Unlocking…";
-  try{await unlock(p.value)}catch(x){err.textContent="Wrong passcode.";f.classList.remove("shake");void f.offsetWidth;f.classList.add("shake");p.select()}});
-const saved=sessionStorage.getItem("cc-key");if(saved)unlock(saved).catch(()=>sessionStorage.removeItem("cc-key"));
+  try{await unlock(p.value,document.getElementById("keep").checked)}catch(x){err.textContent="Wrong passcode.";f.classList.remove("shake");void f.offsetWidth;f.classList.add("shake");p.select()}});
+const saved=sessionStorage.getItem("cc-key")||localStorage.getItem("cc-key");
+if(saved)unlock(saved).catch(()=>{sessionStorage.removeItem("cc-key");localStorage.removeItem("cc-key")});
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js");
 </script></body></html>
 """
 
