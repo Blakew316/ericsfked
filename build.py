@@ -27,17 +27,16 @@ SHELL = """<!doctype html>
 <meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
 <title>Private</title>
 <style>
-html,body{height:100%;margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Arial,sans-serif;background:#f5f5f7;color:#1d1d1f}
-@media (prefers-color-scheme:dark){html,body{background:#000;color:#f5f5f7}.box{background:#1c1c1e!important;border-color:rgba(255,255,255,.1)!important}#gate input{background:#2c2c2e!important;color:#f5f5f7!important;border-color:rgba(255,255,255,.12)!important}}
+html,body{height:100%;margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Arial,sans-serif;background:#f5f2fa;color:#2e2740}
 #gate{height:100%;display:grid;place-items:center;padding:20px;box-sizing:border-box}
-.box{width:min(380px,100%);background:#fff;border:1px solid rgba(0,0,0,.08);border-radius:24px;padding:36px 30px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.1)}
-.lock{font-size:40px}#gate h1{font-size:24px;letter-spacing:-.02em;margin:10px 0 6px}#gate p{color:#6e6e73;font-size:14px;margin:0 0 20px}
-#gate input{width:100%;box-sizing:border-box;font:inherit;font-size:17px;padding:13px 14px;border-radius:12px;border:1px solid rgba(0,0,0,.12);background:#fbfbfd;text-align:center}
-#gate button{width:100%;margin-top:12px;font:inherit;font-weight:600;font-size:16px;padding:13px;border:0;border-radius:980px;background:#0071e3;color:#fff;cursor:pointer}
-#err{color:#ff3b30;font-size:13px;min-height:18px;margin-top:10px}
+.box{width:min(360px,100%);background:#fdfcff;border:1px solid rgba(74,58,110,.16);border-radius:14px;padding:32px 28px;text-align:center}
+#gate h1{font-family:"New York","Iowan Old Style",Palatino,Georgia,serif;font-weight:600;font-size:24px;margin:0 0 6px}#gate p{color:#6c6580;font-size:14px;margin:0 0 20px}
+#gate input{width:100%;box-sizing:border-box;font:inherit;font-size:17px;padding:13px 14px;border-radius:8px;border:1px solid rgba(74,58,110,.2);background:#fff;color:#2e2740;text-align:center}
+#gate button{width:100%;margin-top:12px;font:inherit;font-weight:600;font-size:16px;padding:13px;border:0;border-radius:9px;background:#6f58b5;color:#fff;cursor:pointer}
+#err{color:#b5475a;font-size:13px;min-height:18px;margin-top:10px}
 .shake{animation:s .35s}@keyframes s{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
 </style></head><body>
-<div id="gate"><form class="box" id="f"><div class="lock">🔒</div><h1>Private workspace</h1><p>Enter the passcode to continue.</p>
+<div id="gate"><form class="box" id="f"><h1>Private workspace</h1><p>Enter the passcode to continue.</p>
 <input id="p" type="password" autocomplete="current-password" autofocus aria-label="Passcode"><button>Unlock</button><div id="err"></div></form></div>
 <script>
 const B=__BUNDLE__;
