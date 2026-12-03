@@ -29,8 +29,8 @@ SHELL = """<!doctype html>
 <style>
 html,body{height:100%;margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Arial,sans-serif;background:#f5f2fa;color:#2e2740}
 #gate{height:100%;display:grid;place-items:center;padding:20px;box-sizing:border-box}
-.box{width:min(360px,100%);background:#fdfcff;border:1px solid rgba(74,58,110,.16);border-radius:14px;padding:32px 28px;text-align:center}
-#gate h1{font-family:"New York","Iowan Old Style",Palatino,Georgia,serif;font-weight:600;font-size:24px;margin:0 0 6px}#gate p{color:#6c6580;font-size:14px;margin:0 0 20px}
+.box{width:min(360px,100%);background:#fdfcff;border:1px solid rgba(74,58,110,.16);border-radius:18px;padding:34px 28px;text-align:center;box-shadow:0 8px 24px rgba(74,58,110,.08)}
+#gate h1{font-weight:700;font-size:24px;letter-spacing:-.025em;margin:0 0 6px}#gate p{color:#6c6580;font-size:14px;margin:0 0 20px}
 #gate input{width:100%;box-sizing:border-box;font:inherit;font-size:17px;padding:13px 14px;border-radius:8px;border:1px solid rgba(74,58,110,.2);background:#fff;color:#2e2740;text-align:center}
 #gate button{width:100%;margin-top:12px;font:inherit;font-weight:600;font-size:16px;padding:13px;border:0;border-radius:9px;background:#6f58b5;color:#fff;cursor:pointer}
 #gate input:focus{outline:2px solid #6f58b5;outline-offset:1px}#gate input::selection{background:#d9d0f0}
