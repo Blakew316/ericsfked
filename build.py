@@ -33,6 +33,7 @@ html,body{height:100%;margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF 
 #gate h1{font-family:"New York","Iowan Old Style",Palatino,Georgia,serif;font-weight:600;font-size:24px;margin:0 0 6px}#gate p{color:#6c6580;font-size:14px;margin:0 0 20px}
 #gate input{width:100%;box-sizing:border-box;font:inherit;font-size:17px;padding:13px 14px;border-radius:8px;border:1px solid rgba(74,58,110,.2);background:#fff;color:#2e2740;text-align:center}
 #gate button{width:100%;margin-top:12px;font:inherit;font-weight:600;font-size:16px;padding:13px;border:0;border-radius:9px;background:#6f58b5;color:#fff;cursor:pointer}
+#gate input:focus{outline:2px solid #6f58b5;outline-offset:1px}#gate input::selection{background:#d9d0f0}
 #err{color:#b5475a;font-size:13px;min-height:18px;margin-top:10px}
 .shake{animation:s .35s}@keyframes s{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
 </style></head><body>
